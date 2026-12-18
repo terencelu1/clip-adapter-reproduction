@@ -1,0 +1,6 @@
+# torch / torchvision: install the CUDA build first (see README)
+open_clip_torch==2.32.0  # 4.x needs torch>=2.6
+scikit-learn
+pandas
+matplotlib
+pillow
