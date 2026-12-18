@@ -33,9 +33,9 @@ f' = α · Adapter(f) + (1 − α) · f
 
 | 實驗 | 對應論文 | 結果 |
 |---|---|---|
-| 少樣本曲線（1–16 shot） | Fig. 3 | 三個骨幹、三個資料集都重現「CLIP-Adapter 勝過 linear probe，樣本越少差距越大」 |
+| 少樣本曲線（1–16 shot） | Fig. 3 | 重現「CLIP-Adapter 在少樣本時明顯勝過 linear probe，樣本越少差距越大」；16-shot 時兩者接近 |
 | 殘差比例 α | Table 6 | DTD 上先升後降，0.6–0.8 最好（論文 0.6），α = 1 明顯下降 |
-| 骨幹（DTD） | Table 8 | RN50 66.33 / ViT-B/32 66.31 / ViT-B/16 69.11（論文 66.06 / 66.37 / 70.86） |
+| 骨幹（DTD） | Table 8 | RN50 66.33 / RN101 67.65 / ViT-B/32 66.31 / ViT-B/16 69.11（論文 66.06 / 67.02 / 66.37 / 70.86） |
 | 轉接器位置 | Fig. 5 | 三個資料集都是只加在影像端最好，與論文一致 |
 | 中間層大小 | Table 5 | D/2–D/8 幾乎相同，D/16 以下開始下降 |
 | t-SNE | Fig. 6 | 見 `results/figures/tsne_eurosat_RN50.png` |
@@ -46,6 +46,9 @@ f' = α · Adapter(f) + (1 − α) · f
 
 | 骨幹 | Zero-shot | CLIP-Adapter | Linear probe |
 |---|---|---|---|
+| OpenAI CLIP RN50 | 56.44 | 80.67 | 79.22 |
+| OpenAI CLIP RN101 | 52.82 | 80.85 | 81.51 |
+| OpenAI CLIP ViT-B/32 | 58.26 | 80.42 | 79.88 |
 | OpenAI CLIP ViT-B/16 | 55.09 | 82.20 | 80.99 |
 | OpenCLIP ViT-B/16（LAION-2B） | 65.70 | 87.08 | 87.45 |
 | EVA02-CLIP ViT-B/16 | 68.51 | 87.53 | 86.94 |
@@ -99,8 +102,8 @@ pip install -e . --no-deps
 
 ```powershell
 python scripts/prepare_data.py                                  # 下載資料集與 CoOp 切分檔（約 800 MB）
-python scripts/extract_features.py --backbones RN50 ViT-B/32 ViT-B/16
-python scripts/run_experiments.py fewshot                       # 少樣本曲線、α 掃描、骨幹比較
+python scripts/extract_features.py --backbones RN50 RN101 ViT-B/32 ViT-B/16
+python scripts/run_experiments.py fewshot --backbones RN50 RN101 ViT-B/32 ViT-B/16   # 少樣本曲線、α 掃描、骨幹比較
 python scripts/run_experiments.py variants --backbones RN50     # 轉接器位置
 python scripts/run_experiments.py reduction --backbones RN50    # 中間層大小
 python scripts/tsne.py                                          # EuroSAT t-SNE
@@ -112,7 +115,7 @@ python scripts/summarize.py                                     # 產生 results
 ```powershell
 $new = "OpenCLIP-B/16", "EVA02-CLIP-B/16", "MetaCLIP-B/16", "DFN-B/16", "SigLIP-B/16", "SigLIP2-B/16"
 python scripts/extract_features.py --backbones $new
-python scripts/run_experiments.py fewshot --backbones $new --shots 16
+python scripts/run_experiments.py fewshot --backbones $new
 ```
 
 - `run_experiments.py` 會跳過 `results/results.csv` 裡已有的結果，中斷後重跑即可接續。
@@ -122,7 +125,7 @@ python scripts/run_experiments.py fewshot --backbones $new --shots 16
 
 - 每個骨幹抽特徵約 6–7 分鐘；
 - 一個骨幹三個資料集、全部 shot 數的少樣本實驗約 6 分鐘；
-- 只跑 16-shot 約 5 分鐘。
+- 10 個骨幹全部跑完約 2 小時（含抽特徵）。
 
 ## 專案結構
 
@@ -144,22 +147,23 @@ clip-adapter-repro/
 │   ├── summary.md           彙整表格
 │   └── figures/             圖
 ├── docs/
-│   └── model_comparison.md  新一代 CLIP 類模型與原版 CLIP 的比較
+│   ├── model_comparison.md  新一代 CLIP 類模型與原版 CLIP 的比較
+│   └── slides/              期末報告簡報與講稿
 ├── pyproject.toml
 └── requirements.txt
 ```
 
-## 目前進度
+## 實驗範圍
 
-- 已完成：
-  - 原版 CLIP（RN50、ViT-B/32、ViT-B/16）的全部實驗；
-  - 6 個新模型的 16-shot 實驗；
-  - OpenCLIP 的 1–16 shot 曲線；
-  - EVA02-CLIP 的 1–16 shot 曲線（只缺 Caltech101 的 8-shot）。
-- 未完成：
-  - MetaCLIP、DFN、SigLIP、SigLIP2 的 1–8 shot 曲線；
-  - RN101 骨幹。
-- 以上兩項都可以用前面的指令接續執行。
+- 10 個骨幹：OpenAI CLIP 的 RN50、RN101、ViT-B/32、ViT-B/16，以及 6 個新一代模型。
+- 每個骨幹、每個資料集都跑完 1／2／4／8／16 shot × 3 個 seed × 5 個 α，加上 zero-shot 與 linear probe。
+- RN50 另外跑轉接器位置（影像端／文字端／兩端）與中間層大小（D/2–D/32）。
+- `results/results.csv` 共 3,150 筆結果。
+
+## 期末報告簡報
+
+- [docs/slides/115IA期末報告-盧亭潤-王重棛.pptx](docs/slides/115IA期末報告-盧亭潤-王重棛.pptx)：5 頁簡報，數字皆由 `results/results.csv` 計算。
+- [docs/slides/115IA期末報告-盧亭潤-王重棛_講稿.pdf](docs/slides/115IA期末報告-盧亭潤-王重棛_講稿.pdf)：每頁講稿。
 
 ## 參考資料
 

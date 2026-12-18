@@ -21,6 +21,7 @@ BACKBONE_ORDER = ["RN50", "RN101", "ViT-B/32", "ViT-B/16", "OpenCLIP-B/16", "EVA
 # numbers the paper reports (RN50, 16 shots) to compare against
 PAPER = {
     ("RN50", "dtd"): {"zero-shot": 40.72, "clip-adapter": 66.06, "best_alpha": 0.6},
+    ("RN101", "dtd"): {"clip-adapter": 67.02},
     ("ViT-B/32", "dtd"): {"clip-adapter": 66.37},
     ("ViT-B/16", "dtd"): {"clip-adapter": 70.86},
     ("RN50", "eurosat"): {"clip-adapter": 82.85},
@@ -116,7 +117,8 @@ def alpha_table(df, out, backbone="RN50"):
             row = tab.loc[name]
             out.append(f"| {NAMES[name]} | " + " | ".join(
                 f"**{v:.2f}**" if v == row.max() else f"{v:.2f}" for v in row) + " |")
-    out.append("\nPaper (DTD, RN50): α=0 40.72, 0.2 54.59, 0.4 64.84, **0.6 66.06**, 0.8 65.96, 1.0 63.79")
+    if backbone == "RN50":
+        out.append("\nPaper (DTD, RN50): α=0 40.72, 0.2 54.59, 0.4 64.84, **0.6 66.06**, 0.8 65.96, 1.0 63.79")
 
     fig, ax = plt.subplots(figsize=(6, 4))
     for name in ORDER:
