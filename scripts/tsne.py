@@ -11,11 +11,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from sklearn.manifold import TSNE  # noqa: E402
 
+from clip_adapter.config import FEATURE_DIR, FIGURES_DIR  # noqa: E402
 from clip_adapter.models import slug  # noqa: E402
 from clip_adapter.train import FeatureSet, train_adapter  # noqa: E402
-from extract_features import FEATURE_DIR  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main():
@@ -52,7 +51,7 @@ def main():
                for i, n in enumerate(names)]
     fig.legend(handles=handles, loc="lower center", ncol=5, fontsize=8)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
-    out = os.path.join(HERE, "results", "figs", f"tsne_{args.dataset}_{slug(args.backbone)}.png")
+    out = os.path.join(FIGURES_DIR, f"tsne_{args.dataset}_{slug(args.backbone)}.png")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, dpi=150)
     print("saved", out)

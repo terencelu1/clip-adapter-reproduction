@@ -5,3 +5,5 @@ __pycache__/
 data/
 features/
 .ipynb_checkpoints/
+*.egg-info/
+build/

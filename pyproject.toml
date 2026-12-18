@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clip-adapter-repro"
+version = "0.1.0"
+description = "Reproduction of CLIP-Adapter few-shot experiments, with newer CLIP-style backbones"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "torchvision>=0.16",
+    "open_clip_torch==2.32.0",
+    "scikit-learn",
+    "pandas",
+    "matplotlib",
+    "pillow",
+]
+
+[tool.setuptools]
+packages = ["clip_adapter"]

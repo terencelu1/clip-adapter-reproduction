@@ -19,12 +19,10 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms as T
 
-from clip_adapter.data import DATA_ROOT, DATASETS, few_shot, load_split
+from clip_adapter.config import FEATURE_DIR, SEEDS, SHOTS
+from clip_adapter.data import DATASETS, few_shot, load_split
 from clip_adapter.models import load_clip, slug
 
-FEATURE_DIR = os.environ.get("CLIP_ADAPTER_FEATURES", os.path.join(DATA_ROOT, "features"))
-SHOTS = [1, 2, 4, 8, 16]
-SEEDS = [1, 2, 3]
 
 
 class ImageList(Dataset):
@@ -97,10 +95,16 @@ def main():
             val_idx = sorted({i for k in SHOTS for s in SEEDS
                               for i in few_shot(splits["val"], min(k, 4), s)})
             train_paths = [splits["train"][i][0] for i in train_idx]
+            val_paths = [splits["val"][i][0] for i in val_idx]
+            test_paths = [pth for pth, _ in splits["test"]]
+            n_tr, n_va = len(train_paths), len(val_paths)
 
-            views = torch.stack([encode(model, train_paths, aug, device,
-                                        args.batch_size, args.workers)
-                                 for _ in range(args.views)], dim=1)  # [n, V, D]
+            # one DataLoader per transform: starting workers is slow on Windows
+            views = encode(model, train_paths * args.views, aug, device,
+                           args.batch_size, args.workers)
+            views = views.view(args.views, n_tr, -1).transpose(0, 1)  # [n, V, D]
+            plain = encode(model, train_paths + val_paths + test_paths, preprocess,
+                           device, args.batch_size, args.workers)
             feats = {
                 "backbone": backbone,
                 "dataset": name,
@@ -110,16 +114,13 @@ def main():
                                     DATASETS[name]["template"], device),
                 "train_idx": train_idx,
                 "train_labels": torch.tensor([splits["train"][i][1] for i in train_idx]),
-                "train_center": encode(model, train_paths, preprocess, device,
-                                       args.batch_size, args.workers),
+                "train_center": plain[:n_tr],
                 "train_views": views.half(),
                 "val_idx": val_idx,
                 "val_labels": torch.tensor([splits["val"][i][1] for i in val_idx]),
-                "val": encode(model, [splits["val"][i][0] for i in val_idx], preprocess,
-                              device, args.batch_size, args.workers),
+                "val": plain[n_tr:n_tr + n_va],
                 "test_labels": torch.tensor([l for _, l in splits["test"]]),
-                "test": encode(model, [pth for pth, _ in splits["test"]], preprocess,
-                               device, args.batch_size, args.workers),
+                "test": plain[n_tr + n_va:],
             }
             os.makedirs(os.path.dirname(out_path), exist_ok=True)
             torch.save(feats, out_path)

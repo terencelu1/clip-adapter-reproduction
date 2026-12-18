@@ -8,7 +8,7 @@ import os
 import random
 from collections import defaultdict
 
-DATA_ROOT = os.environ.get("CLIP_ADAPTER_DATA", r"D:\datasets\clip_adapter")
+from .config import DATA_ROOT
 
 # image folder and split file of each dataset, relative to DATA_ROOT
 DATASETS = {

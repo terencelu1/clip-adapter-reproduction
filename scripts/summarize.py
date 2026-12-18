@@ -1,4 +1,4 @@
-"""Turn results/results.csv into tables (results/summary.md) and figures (results/figs/).
+"""Turn results/results.csv into tables (results/summary.md) and figures (results/figures/).
 
 Two ways to pick the residual ratio alpha are reported:
   test-best : alpha with the best mean test accuracy (what the paper reports)
@@ -12,11 +12,12 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, "results")
-FIGS = os.path.join(RES, "figs")
+from clip_adapter.config import FIGURES_DIR as FIGS  # noqa: E402
+from clip_adapter.config import RESULTS_DIR as RES  # noqa: E402
 NAMES = {"eurosat": "EuroSAT", "dtd": "DTD", "caltech101": "Caltech101"}
 ORDER = ["eurosat", "dtd", "caltech101"]
+BACKBONE_ORDER = ["RN50", "RN101", "ViT-B/32", "ViT-B/16", "OpenCLIP-B/16", "EVA02-CLIP-B/16",
+                  "MetaCLIP-B/16", "DFN-B/16", "SigLIP-B/16", "SigLIP2-B/16"]
 # numbers the paper reports (RN50, 16 shots) to compare against
 PAPER = {
     ("RN50", "dtd"): {"zero-shot": 40.72, "clip-adapter": 66.06, "best_alpha": 0.6},
@@ -56,20 +57,25 @@ def fewshot_tables(df, out):
     lp = fs[fs.method == "linear-probe"].groupby(["backbone", "dataset", "shots"]).test_acc.mean()
     for backbone in fs.backbone.unique():
         out.append(f"\n### Few-shot accuracy (%), {backbone}, mean of 3 seeds\n")
-        out.append("| Dataset | Method | 1 | 2 | 4 | 8 | 16 |")
-        out.append("|---|---|---|---|---|---|---|")
+        out.append("| Dataset | Method | 0 | 1 | 2 | 4 | 8 | 16 |")
+        out.append("|---|---|---|---|---|---|---|---|")
         for name in ORDER:
             sub = ad[(ad.backbone == backbone) & (ad.dataset == name)].set_index("shots")
             if sub.empty:
                 continue
             z = zs.get((backbone, name), float("nan"))
-            out.append(f"| {NAMES[name]} | Zero-shot CLIP | {z:.2f} | | | | |")
-            out.append(f"| | Linear probe | " + " | ".join(
-                f"{lp.get((backbone, name, s), float('nan')):.2f}" for s in sub.index) + " |")
-            out.append(f"| | CLIP-Adapter (test-best α) | " + " | ".join(
-                f"{r.test_best:.2f} (α={r.best_alpha:g})" for r in sub.itertuples()) + " |")
-            out.append(f"| | CLIP-Adapter (val-picked α) | " + " | ".join(
-                f"{r.val_picked:.2f}" for r in sub.itertuples()) + " |")
+            shots = [1, 2, 4, 8, 16]
+
+            def cells(fmt):
+                return " | ".join(fmt(s) if s in sub.index else "" for s in shots)
+
+            out.append(f"| {NAMES[name]} | Zero-shot | {z:.2f} | | | | | |")
+            out.append("| | Linear probe | | " + cells(
+                lambda s: f"{lp.get((backbone, name, s), float('nan')):.2f}") + " |")
+            out.append("| | CLIP-Adapter (test-best α) | | " + cells(
+                lambda s: f"{sub.loc[s].test_best:.2f} (α={sub.loc[s].best_alpha:g})") + " |")
+            out.append("| | CLIP-Adapter (val-picked α) | | " + cells(
+                lambda s: f"{sub.loc[s].val_picked:.2f}") + " |")
     return ad, zs, lp
 
 
@@ -129,13 +135,37 @@ def alpha_table(df, out, backbone="RN50"):
 def backbone_table(ad, zs, out):
     sub = ad[ad.shots == 16]
     out.append("\n### Backbones, 16 shots (Table 8)\n")
-    out.append("| Backbone | Dataset | Zero-shot | CLIP-Adapter (test-best) | CLIP-Adapter (val-picked) | Paper |")
-    out.append("|---|---|---|---|---|---|")
-    for r in sub.sort_values(["backbone", "dataset"]).itertuples():
+    out.append("| Backbone | Dataset | Zero-shot | CLIP-Adapter (test-best) | CLIP-Adapter (val-picked) | Gain (val-picked − zero-shot) | Paper |")
+    out.append("|---|---|---|---|---|---|---|")
+    order = {b: i for i, b in enumerate(BACKBONE_ORDER)}
+    sub = sub.assign(o=sub.backbone.map(order), d=sub.dataset.map({n: i for i, n in enumerate(ORDER)}))
+    for r in sub.sort_values(["o", "d"]).itertuples():
         paper = PAPER.get((r.backbone, r.dataset), {}).get("clip-adapter", "")
-        out.append(f"| {r.backbone} | {NAMES[r.dataset]} | {zs.get((r.backbone, r.dataset)):.2f} | "
+        z = zs.get((r.backbone, r.dataset))
+        out.append(f"| {r.backbone} | {NAMES[r.dataset]} | {z:.2f} | "
                    f"{r.test_best:.2f} ± {r.test_best_std:.2f} (α={r.best_alpha:g}) | "
-                   f"{r.val_picked:.2f} ± {r.val_picked_std:.2f} | {paper} |")
+                   f"{r.val_picked:.2f} ± {r.val_picked_std:.2f} | {r.val_picked - z:+.2f} | {paper} |")
+
+    # figure: zero-shot vs CLIP-Adapter (val-picked), 16 shots, every backbone
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), sharey=False)
+    for ax, name in zip(axes, ORDER):
+        s = sub[sub.dataset == name].sort_values("o")
+        if s.empty:
+            continue
+        xs = range(len(s))
+        ax.bar([x - 0.2 for x in xs], [zs.get((b, name)) for b in s.backbone], 0.4,
+               label="Zero-shot", color="tab:purple")
+        ax.bar([x + 0.2 for x in xs], s.val_picked, 0.4, yerr=s.val_picked_std,
+               label="CLIP-Adapter (val-picked α)", color="tab:orange")
+        ax.set_xticks(list(xs))
+        ax.set_xticklabels(s.backbone, rotation=45, ha="right", fontsize=8)
+        ax.set_title(f"{NAMES[name]}, 16 shots")
+        ax.set_ylabel("accuracy (%)")
+        ax.grid(axis="y", alpha=0.3)
+    axes[0].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGS, "backbones_16shot.png"), dpi=150)
+    plt.close(fig)
 
 
 def variants_table(df, out):
@@ -169,7 +199,7 @@ def reduction_table(df, out):
 def main():
     os.makedirs(FIGS, exist_ok=True)
     df = load()
-    out = ["# Reproduction results", "", "Generated by `summarize.py` from `results/results.csv`."]
+    out = ["# Reproduction results", "", "Generated by `scripts/summarize.py` from `results/results.csv`."]
     ad, zs, lp = fewshot_tables(df, out)
     fig_fewshot(ad, zs, lp)
     for backbone in df.backbone.unique():
@@ -179,7 +209,7 @@ def main():
     reduction_table(df, out)
     with open(os.path.join(RES, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    print("\n".join(out))
+    print(f"wrote {os.path.join(RES, 'summary.md')} and figures in {FIGS}")
 
 
 if __name__ == "__main__":

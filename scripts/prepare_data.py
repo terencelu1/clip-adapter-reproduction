@@ -14,7 +14,7 @@ import tarfile
 import urllib.request
 import zipfile
 
-from clip_adapter.data import DATA_ROOT
+from clip_adapter.config import DATA_ROOT
 
 ARCHIVES = {
     "EuroSAT_RGB.zip": "https://zenodo.org/records/7711810/files/EuroSAT_RGB.zip",
