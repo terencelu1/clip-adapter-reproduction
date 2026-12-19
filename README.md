@@ -147,8 +147,7 @@ clip-adapter-repro/
 │   ├── summary.md           彙整表格
 │   └── figures/             圖
 ├── docs/
-│   ├── model_comparison.md  新一代 CLIP 類模型與原版 CLIP 的比較
-│   └── slides/              期末報告簡報與講稿
+│   └── model_comparison.md  新一代 CLIP 類模型與原版 CLIP 的比較
 ├── pyproject.toml
 └── requirements.txt
 ```
@@ -159,11 +158,6 @@ clip-adapter-repro/
 - 每個骨幹、每個資料集都跑完 1／2／4／8／16 shot × 3 個 seed × 5 個 α，加上 zero-shot 與 linear probe。
 - RN50 另外跑轉接器位置（影像端／文字端／兩端）與中間層大小（D/2–D/32）。
 - `results/results.csv` 共 3,150 筆結果。
-
-## 期末報告簡報
-
-- [docs/slides/115IA期末報告-盧亭潤-王重棛.pptx](docs/slides/115IA期末報告-盧亭潤-王重棛.pptx)：5 頁簡報，數字皆由 `results/results.csv` 計算。
-- [docs/slides/115IA期末報告-盧亭潤-王重棛_講稿.pdf](docs/slides/115IA期末報告-盧亭潤-王重棛_講稿.pdf)：每頁講稿。
 
 ## 參考資料
 
